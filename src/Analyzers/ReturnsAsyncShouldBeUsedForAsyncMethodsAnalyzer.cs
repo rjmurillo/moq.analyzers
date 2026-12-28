@@ -2,6 +2,7 @@ namespace Moq.Analyzers;
 
 /// <summary>
 /// Async method setups should use ReturnsAsync instead of Returns with async lambda.
+/// A lambda that awaits is not reported, because ReturnsAsync cannot replace it.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public class ReturnsAsyncShouldBeUsedForAsyncMethodsAnalyzer : MoqDiagnosticAnalyzerBase
@@ -92,11 +93,11 @@ public class ReturnsAsyncShouldBeUsedForAsyncMethodsAnalyzer : MoqDiagnosticAnal
             return false;
         }
 
-        // Check if the Returns call has an async lambda argument
-        return HasAsyncLambdaArgument(invocation);
+        // Check if the Returns call has an async lambda argument that ReturnsAsync can replace
+        return HasAsyncLambdaArgumentWithoutAwait(invocation);
     }
 
-    private static bool HasAsyncLambdaArgument(InvocationExpressionSyntax invocation)
+    private static bool HasAsyncLambdaArgumentWithoutAwait(InvocationExpressionSyntax invocation)
     {
         if (invocation.ArgumentList.Arguments.Count == 0)
         {
@@ -107,7 +108,25 @@ public class ReturnsAsyncShouldBeUsedForAsyncMethodsAnalyzer : MoqDiagnosticAnal
 
         // Check for async lambda expressions
         return firstArgument is LambdaExpressionSyntax lambda &&
-               lambda.AsyncKeyword.IsKind(SyntaxKind.AsyncKeyword);
+               lambda.AsyncKeyword.IsKind(SyntaxKind.AsyncKeyword) &&
+               !ContainsAwait(lambda);
+    }
+
+    private static bool ContainsAwait(LambdaExpressionSyntax lambda)
+    {
+        // Look for the keyword instead of AwaitExpressionSyntax to also find 'await foreach' and 'await using'.
+        // Prune nested functions, because their awaits do not suspend this lambda.
+        foreach (SyntaxToken token in lambda.Body.DescendantTokens(node =>
+            node is not AnonymousFunctionExpressionSyntax
+            && node is not LocalFunctionStatementSyntax))
+        {
+            if (token.IsKind(SyntaxKind.AwaitKeyword))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string? GetAsyncMethodName(

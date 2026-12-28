@@ -34,6 +34,19 @@ public class ReturnsAsyncShouldBeUsedForAsyncMethodsAnalyzerTests(ITestOutputHel
 
             // Same method name on a non-Moq type must still be rejected by the symbol check
             ["""new CustomReturns().Returns(async () => "value");"""],
+
+            // ReturnsAsync cannot replace a lambda that awaits (https://github.com/rjmurillo/moq.analyzers/issues/1504)
+            ["""new Mock<AsyncClient>().Setup(c => c.GetAsync()).Returns(async () => { await Task.Yield(); return "value"; });"""],
+            ["""new Mock<AsyncClient>().Setup(c => c.GetAsync()).Returns(async () => await Task.FromResult("value"));"""],
+            ["""new Mock<AsyncClient>().Setup(c => c.DoAsync()).Returns(async () => await Task.Yield());"""],
+            ["""new Mock<AsyncClient>().Setup(c => c.GetValueTaskAsync()).Returns(async () => { await Task.Yield(); return "value"; });"""],
+            ["""new Mock<AsyncClient>().Setup(c => c.DoValueTaskAsync()).Returns(async () => await Task.Yield());"""],
+            ["""new Mock<AsyncClient>().Setup(c => c.GetAsync()).Callback(() => { }).Returns(async () => { await Task.Yield(); return "value"; });"""],
+
+            // await foreach and await using also await
+            ["""new Mock<AsyncClient>().Setup(c => c.DoAsync()).Returns(async () => { await foreach (int item in new AsyncItems()) { } });"""],
+            ["""new Mock<AsyncClient>().Setup(c => c.DoAsync()).Returns(async () => { await using AsyncItems items = new(); });"""],
+            ["""new Mock<AsyncClient>().Setup(c => c.DoAsync()).Returns(async () => { await using (new AsyncItems()) { } });"""],
         }.WithNamespaces().WithMoqReferenceAssemblyGroups();
 
         // Invalid patterns that SHOULD trigger the analyzer
@@ -59,6 +72,11 @@ public class ReturnsAsyncShouldBeUsedForAsyncMethodsAnalyzerTests(ITestOutputHel
 
             // Double-parenthesized Setup with async Returns (invalid)
             ["""((new Mock<AsyncClient>().Setup(c => c.GetAsync()))).{|Moq1206:Returns(async () => "value")|};"""],
+
+            // An await that belongs to a nested function does not make the outer lambda await
+            ["""new Mock<AsyncClient>().Setup(c => c.GetAsync()).{|Moq1206:Returns(async () => { Func<Task> nested = async () => await Task.Yield(); return "value"; })|};"""],
+            ["""new Mock<AsyncClient>().Setup(c => c.GetAsync()).{|Moq1206:Returns(async () => { Func<Task> nested = async delegate { await Task.Yield(); }; return "value"; })|};"""],
+            ["""new Mock<AsyncClient>().Setup(c => c.GetAsync()).{|Moq1206:Returns(async () => { async Task Nested() => await Task.Yield(); return "value"; })|};"""],
         }.WithNamespaces().WithMoqReferenceAssemblyGroups();
 
         return valid.Concat(invalid);
@@ -72,6 +90,9 @@ public class ReturnsAsyncShouldBeUsedForAsyncMethodsAnalyzerTests(ITestOutputHel
         {
             // Async delegate lambda in Returns for Task<T> method with parameter (should flag)
             ["""new Mock<AsyncClient>().Setup(c => c.ProcessAsync(It.IsAny<string>())).{|Moq1206:Returns(async (string x) => x)|};"""],
+
+            // The same delegate lambda with an await (should not flag)
+            ["""new Mock<AsyncClient>().Setup(c => c.ProcessAsync(It.IsAny<string>())).Returns(async (string x) => { await Task.Yield(); return x; });"""],
         };
 
         return data.WithNamespaces().WithMoqReferenceAssemblyGroups();
@@ -92,6 +113,17 @@ public class ReturnsAsyncShouldBeUsedForAsyncMethodsAnalyzerTests(ITestOutputHel
                   public virtual ValueTask DoValueTaskAsync() => ValueTask.CompletedTask;
                   public virtual ValueTask<string> GetValueTaskAsync() => ValueTask.FromResult(string.Empty);
                   public virtual string GetSync() => string.Empty;
+              }
+
+              public class AsyncItems : IAsyncDisposable
+              {
+                  public async IAsyncEnumerator<int> GetAsyncEnumerator()
+                  {
+                      await Task.Yield();
+                      yield return 1;
+                  }
+
+                  public ValueTask DisposeAsync() => ValueTask.CompletedTask;
               }
 
               public class CustomReturns
@@ -119,7 +151,7 @@ public class ReturnsAsyncShouldBeUsedForAsyncMethodsAnalyzerTests(ITestOutputHel
 
     [Theory]
     [MemberData(nameof(DelegateOverloadTestData))]
-    public async Task ShouldFlagAsyncDelegateLambdaInReturns(string referenceAssemblyGroup, string @namespace, string mock)
+    public async Task ShouldAnalyzeAsyncDelegateLambdaInReturns(string referenceAssemblyGroup, string @namespace, string mock)
     {
         string source =
             $$"""

@@ -175,7 +175,7 @@ dotnet add package Moq.Analyzers --prerelease
 | Wrong pattern                                         | Rule                        | Default severity | Code fix |
 | ----------------------------------------------------- | --------------------------- | ---------------- | -------- |
 | `Returns` with a delegate that returns the bare value | [Moq1208](rules/Moq1208.md) | Warning          | Yes      |
-| `Returns` with an `async` lambda                      | [Moq1206](rules/Moq1206.md) | Warning          | No       |
+| `Returns` with an `async` lambda that never awaits    | [Moq1206](rules/Moq1206.md) | Warning          | No       |
 | `.Result` inside `Setup` (Moq older than 4.16.0)      | [Moq1201](rules/Moq1201.md) | Error            | No       |
 
 ### Returns with a delegate that returns the bare value (Moq1208)
@@ -239,6 +239,9 @@ var mock = new Mock<ICustomerStore>();
 
 mock.Setup(x => x.FindAsync(1)).ReturnsAsync(new Customer(1));
 ```
+
+Moq1206 does not report a lambda that awaits, because `ReturnsAsync` cannot replace it. Version 0.5.0-alpha and
+earlier report it too.
 
 ### .Result inside Setup (Moq1201)
 

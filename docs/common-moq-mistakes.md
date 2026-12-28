@@ -48,7 +48,7 @@ Moq.Analyzers reports the rules below. It does not catch every Moq mistake, and 
 | You set up a method and never say what it returns | [Moq1203](rules/Moq1203.md) | Method setup should specify a return value | Correctness | Warning | No |
 | You pass the wrong arguments to `Raises` | [Moq1204](rules/Moq1204.md) | Raises event arguments should match event signature | Correctness | Warning | No |
 | Your `SetupAdd` or `SetupRemove` handler type differs from the event type, which the compiler also rejects (CS0029) | [Moq1205](rules/Moq1205.md) | Event setup handler type should match event delegate type | Correctness | Warning | No |
-| You pass an `async` lambda to `Returns` | [Moq1206](rules/Moq1206.md) | Async method setups should use ReturnsAsync instead of Returns with async lambda | Correctness | Warning | No |
+| You pass an `async` lambda that never awaits to `Returns` | [Moq1206](rules/Moq1206.md) | Async method setups should use ReturnsAsync instead of Returns with async lambda | Correctness | Warning | No |
 | You call `SetupSequence` on a non-virtual member | [Moq1207](rules/Moq1207.md) | SetupSequence should be used only for overridable members | Correctness | Error | No |
 | Your `Returns` delegate returns `int` for a `Task<int>` method | [Moq1208](rules/Moq1208.md) | Returns() delegate type mismatch on async method setup | Correctness | Warning | Yes |
 | You call `Verify` on a non-virtual member | [Moq1210](rules/Moq1210.md) | Verify should be used only for overridable members | Correctness | Error | Yes |
@@ -180,7 +180,7 @@ For more async setups with code, including `null` results, parameters, and metho
 | Wrong pattern | Rule |
 | ------------- | ---- |
 | `.Result` inside the `Setup` expression | [Moq1201](rules/Moq1201.md) |
-| `Returns` with an `async` lambda | [Moq1206](rules/Moq1206.md) |
+| `Returns` with an `async` lambda that never awaits | [Moq1206](rules/Moq1206.md) |
 | `Returns` with a delegate that returns `T` for a `Task<T>` or `ValueTask<T>` method | [Moq1208](rules/Moq1208.md) |
 
 ```csharp
