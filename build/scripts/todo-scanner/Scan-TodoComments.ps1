@@ -32,9 +32,11 @@ param(
         '(^|[\\/])\.github[\\/]',
         '(^|[\\/])\.claude[\\/]',
         '(^|[\\/])\.serena[\\/]',
+        # Agent skills name the markers in prose, for example to explain this scanner.
+        '(^|[\\/])\.agents[\\/]',
         '(^|[\\/])node_modules[\\/]',
         '\.verified\.(txt|xml|json)$',
-        'Scan-TodoComments\.ps1$'
+        'Scan-TodoComments(\.Tests)?\.ps1$'
     ),
 
     [switch]$FailOnUnlinked
@@ -58,8 +60,8 @@ $Path = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($Path)
 # Markers to scan for (case-insensitive)
 $markers = @('TODO', 'FIXME', 'HACK', 'UNDONE')
 
-# Pattern that matches any marker (linked or unlinked)
-$anyMarkerPattern = '(?i)\b(?:' + ($markers -join '|') + ')\b'
+# Pattern that matches any marker (linked or unlinked), but not the name of this scanner
+$anyMarkerPattern = '(?i)\b(?!todo-scanner\b)(?:' + ($markers -join '|') + ')\b'
 
 # Use git ls-files to avoid descending into excluded directories (.git, node_modules, etc.)
 $gitFiles = git -C $Path ls-files -- ($Extensions | ForEach-Object { "*$($_ -replace '^\*', '')" })
