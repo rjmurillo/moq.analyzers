@@ -18,10 +18,11 @@
       "addLabels": ["major-update"]
     },
     {
-      "description": "Automerge non-major updates for development dependencies",
+      "description": "Automerge non-major updates for development dependencies after a 7 day publish probation (Richard's direction, 2026-12-29)",
       "matchDepTypes": ["devDependencies"],
       "matchUpdateTypes": ["minor", "patch"],
-      "automerge": true
+      "automerge": true,
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Automerge lock file maintenance",
@@ -29,10 +30,11 @@
       "automerge": true
     },
     {
-      "description": "Automerge non-major updates for production dependencies with good test coverage",
+      "description": "Automerge non-major updates for production dependencies with good test coverage, after a 7 day publish probation (Richard's direction, 2026-12-29)",
       "matchUpdateTypes": ["minor", "patch"],
       "matchCurrentVersion": "!/^0/",
-      "automerge": true
+      "automerge": true,
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Wait 14 days after a NuGet release before Renovate proposes it. The shipped analyzer runs inside consumers' compilers, so a cooldown gives the ecosystem time to catch a compromised release before it can automerge. Scoped to NuGet so GitHub Actions automerge timing does not change.",
